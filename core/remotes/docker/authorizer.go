@@ -301,6 +301,15 @@ func (ah *authHandler) doBearerAuth(ctx context.Context) (token, refreshToken st
 	defer func() {
 		token = "Bearer " + token
 		r.token, r.refreshToken, r.err, r.expirationTime = token, refreshToken, err, expirationTime
+		if err != nil {
+			// Do not cache failures: callers already waiting on r get the
+			// error, later calls fetch a new token.
+			ah.Lock()
+			if ah.scopedTokens[scoped] == r {
+				delete(ah.scopedTokens, scoped)
+			}
+			ah.Unlock()
+		}
 		r.Done()
 	}()
 
