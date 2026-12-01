@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -320,6 +321,37 @@ func TestLoadCertFiles(t *testing.T) {
 				t.Errorf("\nexpected:\n%+v:\n\ngot:\n%+v", tc.input, cfg)
 			}
 		})
+	}
+}
+
+func TestLoadHostDirClientPairEmptyKey(t *testing.T) {
+	hostDir := t.TempDir()
+	const hostsToml = `
+server = "https://registry.example.com"
+
+[host."https://mirror.example.com"]
+  client = [["client.cert", "client.key"], ["client.pem", ""]]
+`
+	if err := os.WriteFile(filepath.Join(hostDir, "hosts.toml"), []byte(hostsToml), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	hosts, err := loadHostDir(context.Background(), hostDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hosts) != 2 {
+		t.Fatalf("expected 2 hosts, got %d", len(hosts))
+	}
+
+	expected := [][2]string{
+		{filepath.Join(hostDir, "client.cert"), filepath.Join(hostDir, "client.key")},
+		// An empty key means the key is in the cert file; it must not be
+		// resolved to the host directory.
+		{filepath.Join(hostDir, "client.pem"), ""},
+	}
+	if got := hosts[0].clientPairs; !slices.Equal(got, expected) {
+		t.Fatalf("unexpected client pairs\nexpected: %q\ngot:      %q", expected, got)
 	}
 }
 

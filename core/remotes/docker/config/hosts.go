@@ -604,7 +604,9 @@ func makeStringSlice(slice []any, cb func(string) string) ([]string, error) {
 }
 
 func makeAbsPath(p string, base string) string {
-	if filepath.IsAbs(p) {
+	// An empty path is kept as is: an empty client key means the key is
+	// in the cert file, and filepath.Join would turn it into base.
+	if p == "" || filepath.IsAbs(p) {
 		return p
 	}
 	return filepath.Join(base, p)
